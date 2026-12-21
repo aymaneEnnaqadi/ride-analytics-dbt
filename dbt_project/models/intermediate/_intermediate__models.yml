@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: int_rides_enriched
+    description: >
+      Ephemeral model (injected as a CTE into fact_rides, no table in the warehouse).
+      Joins each ride to the driver's CURRENT snapshot version (`dbt_valid_to is null`) and to the
+      driver's vehicle. LEFT JOINs on purpose: a ride with an unknown driver is kept (with a NULL rating)
+      so the relationships test on fact_rides can catch it, instead of being silently dropped by an INNER JOIN.
+    columns:
+      - name: ride_id
+        description: "Primary key of the ride."
+      - name: driver_id
+        description: "Taken from the ride (not the snapshot) so an unknown driver stays visible to tests."
+      - name: driver_rating
+        description: "Driver's current rating from snap_drivers."
+      - name: rating_bracket
+        description: "Rating bracket from the `rating_bracket` macro: below 4.5 / 4.5-4.8 / above 4.8 / unknown."

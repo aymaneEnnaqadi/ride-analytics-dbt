@@ -1,0 +1,39 @@
+version: 2
+
+# Staging layer: one view per source table. Rename and cast types, nothing else.
+models:
+  - name: stg_drivers
+    description: "Drivers with clean column names and types."
+    columns:
+      - name: driver_id
+        description: "Primary key of the driver."
+      - name: driver_rating
+        description: "Current driver rating (0-5)."
+      - name: joined_on
+        description: "Date the driver joined InDrive."
+
+  - name: stg_vehicles
+    description: "Vehicles with clean column names and types."
+    columns:
+      - name: vehicle_id
+        description: "Primary key of the vehicle."
+      - name: driver_id
+        description: "Driver who owns the vehicle (one vehicle per driver)."
+      - name: vehicle_type
+        description: "Service category: economy, comfort or xl."
+
+  - name: stg_zones
+    description: "Service zones with clean column names and types."
+    columns:
+      - name: zone_id
+        description: "Primary key of the zone."
+
+  - name: stg_ride_events
+    description: "Ride requests with clean types, filtered to `requested_at >= var('start_date')` (set in dbt_project.yml)."
+    columns:
+      - name: ride_id
+        description: "Primary key of the ride."
+      - name: fare_amount
+        description: "Fare paid for the ride, in MAD."
+      - name: requested_at
+        description: "Timestamp when the ride was requested."

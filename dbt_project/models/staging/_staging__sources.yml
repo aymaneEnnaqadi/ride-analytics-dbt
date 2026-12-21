@@ -1,0 +1,57 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: "Raw InDrive operational data, loaded as-is into the `raw` schema by `dbt seed` (stands in for an ingestion tool such as Fivetran or Airbyte)."
+    tables:
+      - name: raw_drivers
+        description: "Driver roster: one row per driver with their current rating. The rating changes over time and is historized by the `snap_drivers` snapshot."
+        columns:
+          - name: driver_id
+            description: "Primary key of the driver."
+            data_tests: [unique, not_null]
+
+      - name: raw_ride_events
+        description: "Ride requests: one row per ride. The only table that receives new data, so it carries a freshness check."
+        config:
+          loaded_at_field: requested_at
+          freshness:
+            warn_after: {count: 100, period: day}
+            error_after: {count: 150, period: day}
+        columns:
+          - name: ride_id
+            description: "Primary key of the ride."
+            data_tests: [unique, not_null]
+
+          - name: driver_id
+            description: "Driver who served the ride."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('raw', 'raw_drivers')
+                    field: driver_id
+
+          - name: pickup_zone_id
+            description: "Zone where the ride started."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('raw', 'raw_zones')
+                    field: zone_id
+
+      - name: raw_vehicles
+        description: "Vehicle fleet: one row per vehicle, each linked to one driver."
+        columns:
+          - name: vehicle_id
+            description: "Primary key of the vehicle."
+            data_tests: [unique, not_null]
+
+      - name: raw_zones
+        description: "Casablanca service zones used for pickups and dropoffs."
+        columns:
+          - name: zone_id
+            description: "Primary key of the zone."
+            data_tests: [unique, not_null]

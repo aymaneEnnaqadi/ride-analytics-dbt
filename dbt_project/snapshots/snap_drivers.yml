@@ -1,0 +1,18 @@
+snapshots:
+  - name: snap_drivers
+    description: >
+      Driver dimension with history (SCD Type 2). `strategy: check` on `rating`: when a driver's rating
+      changes, the old row is closed (dbt_valid_to set) and a new current row is inserted
+      (dbt_valid_to = null). driver_id is NOT unique here; one row per version.
+    relation: source('raw', 'raw_drivers')
+    config:
+      schema: snapshots
+      unique_key: driver_id
+      strategy: check
+      check_cols: ['rating']
+    columns:
+      - name: dbt_scd_id
+        description: "Primary key of a driver version."
+        data_tests: [unique, not_null]
+      - name: dbt_valid_to
+        description: "NULL = current version of the driver."

@@ -1,0 +1,22 @@
+version: 2
+
+seeds:
+  - name: raw_drivers
+    description: "Raw driver roster (loaded by dbt seed)."
+    config:
+      column_types:
+        phone: varchar
+        rating: numeric(3,2)
+        joined_date: date
+  - name: raw_vehicles
+    description: "Raw vehicle fleet (loaded by dbt seed)."
+  - name: raw_zones
+    description: "Raw zone list (loaded by dbt seed)."
+  - name: raw_ride_events
+    description: "Raw ride events (loaded by dbt seed)."
+    config:
+      column_types:
+        ride_id: varchar
+        distance_km: numeric(6,1)
+        fare_amount: numeric(10,2)
+        requested_at: timestamp

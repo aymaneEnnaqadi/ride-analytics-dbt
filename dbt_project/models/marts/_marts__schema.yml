@@ -1,0 +1,96 @@
+version: 2
+
+models:
+  - name: dim_zone
+    description: "Zone dimension, SCD Type 1 (rebuilt on every run). Zone names rarely change and a change is a correction, so no history is kept."
+    columns:
+      - name: zone_id
+        description: "Primary key of the zone."
+        data_tests: [unique, not_null]
+      - name: zone_name
+        description: "Neighbourhood name (e.g. Maarif, Ain Diab)."
+      - name: zone_city
+        description: "City of the zone."
+
+  - name: dim_vehicle
+    description: "Vehicle dimension, SCD Type 1 (rebuilt on every run). Vehicle attributes rarely change, so no history is kept."
+    columns:
+      - name: vehicle_id
+        description: "Primary key of the vehicle."
+        data_tests: [unique, not_null]
+      - name: driver_id
+        description: "Driver who owns the vehicle."
+      - name: vehicle_type
+        description: "Service category."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['economy', 'comfort', 'xl']
+
+  - name: fact_rides
+    description: >
+      Ride fact table. Grain: one row per ride request (ride_id).
+      Incremental with a merge strategy on ride_id: each run only processes rides with
+      requested_at >= the latest one already loaded. Old rows are never re-read, so a rating change
+      only reaches past rides after `dbt run --full-refresh`.
+    columns:
+      - name: ride_id
+        description: "Primary key of the ride (incremental unique_key)."
+        data_tests: [unique, not_null]
+      - name: driver_id
+        description: "Foreign key to the driver (snap_drivers)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('snap_drivers')
+                field: driver_id
+      - name: vehicle_id
+        description: "Foreign key to dim_vehicle (resolved through the driver)."
+      - name: pickup_zone_id
+        description: "Foreign key to dim_zone: where the ride started."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: zone_id
+      - name: dropoff_zone_id
+        description: "Foreign key to dim_zone: where the ride ended."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: zone_id
+      - name: distance_km
+        description: "Ride distance in kilometres."
+      - name: fare_amount
+        description: "Fare paid for the ride, in MAD."
+      - name: requested_at
+        description: "Timestamp of the request; drives the incremental filter."
+      - name: driver_rating
+        description: "Driver rating at the time the row was loaded."
+      - name: rating_bracket
+        description: "below 4.5 / 4.5-4.8 / above 4.8 / unknown (rating_bracket macro)."
+      - name: vehicle_type
+        description: "Service category of the vehicle."
+
+  - name: fact_driver_daily_earnings
+    description: >
+      Driver performance mart built on fact_rides. Grain: one row per driver per day.
+      Uses window functions: a running total of earnings per driver (partition by driver_id, order by ride_date)
+      and a daily leaderboard rank (partition by ride_date, order by daily_earnings desc).
+    columns:
+      - name: driver_id
+        description: "Driver."
+        data_tests: [not_null]
+      - name: ride_date
+        description: "Calendar day of the rides."
+        data_tests: [not_null]
+      - name: rides
+        description: "Number of rides that day."
+      - name: daily_earnings
+        description: "Sum of fares that day, in MAD."
+        data_tests: [not_null]
+      - name: running_earnings
+        description: "Cumulative earnings of the driver up to and including that day."
+      - name: daily_rank
+        description: "Driver's rank among all drivers that day (1 = top earner)."
